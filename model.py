@@ -289,8 +289,45 @@ def train_step(model, loss_fn, optimizer, x_batch, y_batch):
 
     pass
 
-# Step 11 - train (not yet solved)
-# TODO: implement
+# Step 11 - train
+def train(model, loss_fn, optimizer, x, y, epochs, batch_size, seed=0):
+
+    rng = np.random.default_rng(seed)
+    n = len(x)
+    history = []
+
+    for epoch in range(epochs):
+
+        # 1. Shuffle training data
+        indices = rng.permutation(n)
+        x_shuffled = x[indices]
+        y_shuffled = y[indices]
+
+        total_loss = 0.0
+        num_batches = 0
+
+        # 2. Divide data into minibatches
+        for start in range(0, n, batch_size):
+
+            end = start + batch_size
+
+            x_batch = x_shuffled[start:end]
+            y_batch = y_shuffled[start:end]
+
+            # 3. Perform one optimization step
+            loss = train_step(
+                model, loss_fn, optimizer,
+                x_batch, y_batch
+            )
+
+            total_loss += loss
+            num_batches += 1
+
+        # 4. Calculate mean batch loss for this epoch
+        epoch_loss = total_loss / num_batches
+        history.append(float(epoch_loss))
+
+    return history
 
 # Step 12 - design_network (not yet solved)
 # TODO: implement
