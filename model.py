@@ -329,8 +329,98 @@ def train(model, loss_fn, optimizer, x, y, epochs, batch_size, seed=0):
 
     return history
 
-# Step 12 - design_network (not yet solved)
-# TODO: implement
+# Step 12 - design_network
+def design_network(input_dim, num_classes, seed=0):
+
+    # Reproducibility
+    np.random.seed(seed)
+    rng = np.random.default_rng(seed)
+
+    bins = 2 * num_classes
+
+    # Generate checkerboard dataset
+    def generate_data(n):
+
+        # Randomly select grid cells
+        i = rng.integers(0, bins, n)
+        j = rng.integers(0, bins, n)
+
+        # Keep points away from cell boundaries
+        margin = 0.12
+
+        x1 = (i + rng.uniform(margin, 1-margin, n)) / bins
+        x2 = (j + rng.uniform(margin, 1-margin, n)) / bins
+
+        # Scale features
+        x1 = 2 * x1 - 1
+        x2 = 2 * x2 - 1
+
+        # Construct input
+        x = np.zeros((n, input_dim))
+        x[:, 0] = x1
+
+        if input_dim >= 2:
+            x[:, 1] = x2
+
+        # Assign classes
+        y = (i + j) % num_classes
+
+        return x, y.astype(int)
+
+    # 1. Generate training and evaluation data
+    x_train, y_train = generate_data(12000)
+    x_eval, y_eval = generate_data(3000)
+
+    # 2. Build neural network
+    width = max(64, 16 * num_classes)
+
+    layers = [
+        make_dense(input_dim, width, initialize_weights),
+        make_activation('relu'),
+
+        make_dense(width, width, initialize_weights),
+        make_activation('relu'),
+
+        make_dense(width, num_classes, initialize_weights)
+    ]
+
+    model = make_sequential(layers)
+
+    # 3. Loss and optimizer
+    loss_fn = make_loss('cross_entropy')
+
+    optimizer = make_optimizer(
+        model['params'],
+        lr=0.03,
+        kind='sgd'
+    )
+
+    # 4. Train
+    history = train(
+        model,
+        loss_fn,
+        optimizer,
+        x_train,
+        y_train,
+        epochs=250,
+        batch_size=256,
+        seed=seed
+    )
+
+    # 5. Evaluate
+    logits, _ = model['forward'](x_eval)
+
+    predictions = np.argmax(logits, axis=1)
+
+    accuracy = np.mean(predictions == y_eval)
+
+    metrics = {
+        'accuracy': float(accuracy),
+        'x': x_eval,
+        'y': y_eval
+    }
+
+    return model, metrics
 
 # Step 13 - improve_generalization (not yet solved)
 # TODO: implement
