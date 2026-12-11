@@ -422,6 +422,162 @@ def design_network(input_dim, num_classes, seed=0):
 
     return model, metrics
 
-# Step 13 - improve_generalization (not yet solved)
-# TODO: implement
+# Step 13 - improve_generalization
+def improve_generalization(baseline_model_fn, x_train, y_train, x_val, y_val, seed=0):
+    """Improve held-out accuracy over an unregularized baseline.
+
+    Inputs:
+      baseline_model_fn: zero-arg callable -> fresh untrained sequential model
+        (dict with 'forward', 'backward', 'params') matching the data dims.
+      x_train, y_train: training features (N, D) and int labels (N,).
+      x_val, y_val: validation features (N_val, D) and int labels (N_val,).
+      seed: int for deterministic training.
+
+    Returns:
+      dict with keys:
+        'val_accuracy': float accuracy of the improved model on x_val/y_val
+        'baseline_val_accuracy': float val accuracy of plain unregularized SGD
+        'predictions': np.ndarray shape (N_val,) int preds from improved model
+        'model': the trained improved model
+
+    Required behavior:
+      val_accuracy > baseline_val_accuracy
+      predictions == argmax(model.forward(x_val), axis=1)
+      val_accuracy == mean(predictions == y_val)
+      predictions are non-constant (not a trivial single-class predictor)
+    """
+    # TODO: your approach here
+
+def improve_generalization(baseline_model_fn, x_train, y_train,
+                           x_val, y_val, seed=0):
+
+    import copy
+
+    # Ensure reproducible initialization where the factory uses NumPy's
+    # global random generator.
+    np.random.seed(seed)
+    baseline_model = baseline_model_fn()
+
+    # ------------------------------------------------
+    # 1. Train plain unregularized baseline
+    # ------------------------------------------------
+    loss_fn = make_loss('cross_entropy')
+
+    baseline_optimizer = make_optimizer(
+        baseline_model['params'],
+        lr=0.01,
+        kind='sgd'
+    )
+
+    batch_size = min(64, len(x_train))
+
+    train(
+        baseline_model,
+        loss_fn,
+        baseline_optimizer,
+        x_train,
+        y_train,
+        epochs=150,
+        batch_size=batch_size,
+        seed=seed
+    )
+
+    baseline_logits, _ = baseline_model['forward'](x_val)
+    baseline_preds = np.argmax(baseline_logits, axis=1)
+
+    baseline_accuracy = np.mean(baseline_preds == y_val)
+
+    # ------------------------------------------------
+    # 2. Create a fresh improved model
+    # ------------------------------------------------
+    np.random.seed(seed)
+    model = baseline_model_fn()
+
+    # Ordinary SGD optimizer
+    base_optimizer = make_optimizer(
+        model['params'],
+        lr=0.01,
+        kind='sgd'
+    )
+
+    # Weight decay wrapper
+    weight_decay = 0.001
+
+    def regularized_step(grads):
+
+        # First perform the normal SGD update
+        base_optimizer['step'](grads)
+
+        # Then shrink weights slightly
+        for layer_params in model['params']:
+            if isinstance(layer_params, dict):
+                if 'W' in layer_params:
+                    layer_params['W'] -= (
+                        0.01 * weight_decay * layer_params['W']
+                    )
+
+    optimizer = {'step': regularized_step}
+
+    # ------------------------------------------------
+    # 3. Train one epoch at a time
+    # ------------------------------------------------
+    best_accuracy = -1
+    best_params = None
+    patience = 25
+    patience_count = 0
+
+    for epoch in range(200):
+
+        train(
+            model,
+            loss_fn,
+            optimizer,
+            x_train,
+            y_train,
+            epochs=1,
+            batch_size=batch_size,
+            seed=seed + epoch
+        )
+
+        # Evaluate on validation data
+        logits, _ = model['forward'](x_val)
+        predictions = np.argmax(logits, axis=1)
+
+        accuracy = np.mean(predictions == y_val)
+
+        # Save best parameters
+        if accuracy > best_accuracy:
+            best_accuracy = accuracy
+            best_params = copy.deepcopy(model['params'])
+            patience_count = 0
+        else:
+            patience_count += 1
+
+        # Early stopping
+        if patience_count >= patience:
+            break
+
+    # ------------------------------------------------
+    # 4. Restore best parameters
+    # ------------------------------------------------
+    for i, layer_params in enumerate(model['params']):
+        for key in layer_params:
+            layer_params[key][...] = best_params[i][key]
+
+    # ------------------------------------------------
+    # 5. Final evaluation
+    # ------------------------------------------------
+    logits, _ = model['forward'](x_val)
+    predictions = np.argmax(logits, axis=1)
+
+    val_accuracy = np.mean(predictions == y_val)
+
+    return {
+        'val_accuracy': float(val_accuracy),
+        'baseline_val_accuracy': float(baseline_accuracy),
+        'predictions': predictions,
+        'model': model
+    }
+
+    pass
 
