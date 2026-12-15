@@ -11,16 +11,16 @@ python scaffold.py
 ## Steps
 
 - **1.** numerical_gradient
-  **2.** gradient_check
-  **3.** make_dense
-  **4.** make_activation
-  **5.** initialize_weights
-  **6.** make_loss
-  **7.** make_sequential
-  **8.** forward_backward
-  **9.** make_optimizer
-  **10.** train_step
-  **11.** train
-- [x] **12.** design_network
-- [x] **13.** improve_generalization
+- **2.** gradient_check
+- **3.** make_dense
+- **4.** make_activation
+- **5.** initialize_weights
+- **6.** make_loss
+- **7.** make_sequential
+- **8.** forward_backward
+- **9.** make_optimizer
+- **10.** train_step
+- **11.** train
+- **12.** design_network
+- **13.** improve_generalization
 
